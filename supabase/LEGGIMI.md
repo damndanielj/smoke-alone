@@ -69,6 +69,8 @@ Come il gioco ci sta dentro:
 - Ogni piazza tiene **20 persone**. Se è piena, si apre `piazza:2`, uguale (fino a 5 piazze). I mozziconi e le firme sono gli stessi per tutte.
 - A fine sigaretta (10 minuti, o "Spegni") esci dai canali e liberi la connessione.
 
+**Personaggi finti di compagnia:** a piazza vuota ce ne sono 5. Ogni persona vera che entra ne fa uscire 2, dal passaggio in alto. Se una persona vera si siede sulla loro panchina, lasciano il posto. Esistono solo sul tuo telefono (non usano messaggi) e il contatore "in piazza" conta solo le persone vere.
+
 **In pratica:** per un gruppo di amici o una piccola community va benissimo. Se un giorno ci fossero centinaia di persone ogni sera, il limite dei 2 milioni al mese arriverebbe, e servirebbe il piano Pro (25 $/mese).
 
 ## Cose da sapere

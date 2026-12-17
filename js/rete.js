@@ -21,6 +21,9 @@ const rete=(function(){
   const r={configurata,on:false,dentro:false,pid:null,stanza:0,gente:new Map()};
   let room=null,bench=null,benchN=null,db=null,lastTrack=0,trackTimer=null,ver=0,giro=0;
   const nomi=new Map(),chiedere=new Set();let chiediTimer=null;
+  /* i personaggi finti fanno compagnia quando la piazza è vuota */
+  const FINTI=[...npcs];FINTI.forEach(n=>n.finto=true);
+  let prossimo=0;
 
   /* profilo ricordato su questo telefono: solo id e nickname, mai il PIN */
   r.locale=function(){try{const d=JSON.parse(localStorage.getItem('smokealone.profilo')||'null');return d&&d.id&&d.nick?d:null}catch(e){return null}};
@@ -46,8 +49,6 @@ const rete=(function(){
   r.inPiazza=async function(){
     if(!r.on||r.dentro)return;
     r.dentro=true;const mio=++giro;
-    for(const n of [...npcs])togli(n);   // via i personaggi finti
-    npcs.length=0;
     try{
       await sb.realtime.setAuth();
       await caricaTerra();
@@ -162,7 +163,7 @@ const rete=(function(){
       e.sitT=m.t||0;
       if(e.seat&&e.seat.b===b&&e.seat.i===i)return;
       const occ=b.seats[i];
-      if(occ&&occ!==e&&(occ.sitT||0)>e.sitT)scaccia(occ);       // chi si è seduto prima tiene il posto
+      if(occ&&occ!==e&&(occ.finto||(occ.sitT||0)>e.sitT))scaccia(occ);   // chi si è seduto prima tiene il posto (i finti lo cedono sempre)
       if(nuovo&&!b.seats[i]){stand(e);sit(e,b,i)}else goSeat(e,b,i);
     }else{
       stand(e);e.pending=null;
@@ -177,14 +178,39 @@ const rete=(function(){
   }
   /* due persone sullo stesso posto: chi è arrivato dopo si alza */
   function scaccia(e){
+    if(e.finto){vai(e);return}
     stand(e);e.pending=null;
     if(e.me){$('hint').textContent='Qualcuno si era già seduto lì. Scegli un altro posto.';r.muovi();refresh()}
   }
   r.scaccia=scaccia;
   function conta(){if(room)$('online').textContent=r.gente.size+1}
 
+  /* ---------- personaggi finti: 5 a piazza vuota, 2 in meno per ogni persona vera ---------- */
+  function vai(n){   // esce dal passaggio in alto
+    stand(n);n.pending=null;n.leaving=true;n.tx=clamp(n.x,GAP.x0+14,GAP.x1-14);n.ty=-20;
+  }
+  function arriva(n){   // entra dal passaggio in basso e cerca un posto libero dove non ci sono persone vere
+    n.leaving=false;n.bubble=null;n.x=180;n.y=H+34;npcs.push(n);
+    const posti=[];
+    benches.forEach(b=>{if(!b.seats.some(s=>s&&(s.remote||s.me)))b.seats.forEach((s,i)=>{if(!s)posti.push([b,i])})});
+    if(n===wanderer||!posti.length){n.tx=296;n.ty=262;return}
+    const[b,i]=posti[Math.floor(Math.random()*posti.length)];goSeat(n,b,i);
+  }
+  function riempi(){
+    const now=performance.now();
+    for(const n of [...npcs])if(n.leaving&&n.tx===null&&n.y<0)togli(n);     // uscito: sparisce
+    for(const n of npcs)if(n.finto&&!n.leaving&&n.seat&&n.seat.b.seats.some(s=>s&&s.remote))vai(n);   // lascia la panchina alle persone vere
+    if(now<prossimo)return;
+    const target=Math.max(0,FINTI.length-2*r.gente.size);
+    const attivi=npcs.filter(n=>n.finto&&!n.leaving);
+    const mia=player.seat&&player.seat.b;
+    if(attivi.length>target){vai(attivi.find(n=>!n.seat||n.seat.b!==mia)||attivi[0]);prossimo=now+1500}
+    else if(attivi.length<target){const n=FINTI.find(f=>!npcs.includes(f));if(n){arriva(n);prossimo=now+4000}}
+  }
+
   /* ---------- panchina: le frasi ---------- */
   r.tick=function(){
+    if(r.on)riempi();
     if(!r.dentro||!room)return;
     const want=player.seat?benches.indexOf(player.seat.b):null;
     if(want===benchN)return;

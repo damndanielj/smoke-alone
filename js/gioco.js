@@ -9,7 +9,7 @@ function move(e,dt){
   else{
     e.tx=e.ty=null;
     if(e.pending){const{b,i}=e.pending,occ=b.seats[i];
-      if(occ&&rete.on&&(e.sitT||0)<(occ.sitT||0))rete.scaccia(occ);   // online: chi ha scelto prima tiene il posto
+      if(occ&&rete.on&&!e.finto&&(occ.finto||(e.sitT||0)<(occ.sitT||0)))rete.scaccia(occ);   // online: chi ha scelto prima tiene il posto
       if(!b.seats[i]){sit(e,b,i);if(e.me)sfx('sit')}else{e.pending=null;if(e.me){$('hint').textContent='Posto occupato, prova un altro.';rete.muovi()}}}
   }
   /* la piazza è un giro continuo: esci da sopra e rientri da sotto, e viceversa */
@@ -54,7 +54,7 @@ function newOffer(){
 /* tu fai una domanda: risponde uno dei vicini, a volte ti chiede "e tu?" */
 function playerAsks(q){
   const v=pickI(q.varianti);say(player,q.varianti[v]);sfx('rx');st.rx++;conv.quiet=0;
-  if(rete.on){rete.dici({k:'q',q:q.id,v});newOffer();return}   // online: rispondono le persone vere
+  if(rete.on&&neighbors().some(n=>n.remote)){rete.dici({k:'q',q:q.id,v});newOffer();return}   // persone vere: rispondono loro
   const ns=neighbors();if(!ns.length)return;
   const n=pick(ns);
   later(1500,()=>{
@@ -72,7 +72,7 @@ function npcAsks(n,q,text){
 function playerAnswers(r){
   const{by:n,q}=conv.asked;conv.asked=null;
   const v=pickI(r.io),t=r.io[v];say(player,t);sfx('rx');st.rx++;conv.quiet=0;
-  if(rete.on){rete.dici({k:'a',q:q.id,r:q.risposte.indexOf(r),v,a:n.pid});return}
+  if(n.remote){rete.dici({k:'a',q:q.id,r:q.risposte.indexOf(r),v,a:n.pid});return}
   later(1700,()=>{
     if(!stillWith(n))return;
     if(/e tu\?$/.test(t)){say(n,pick(pick(q.risposte).npc));sfx('re');return}
@@ -82,7 +82,7 @@ function playerAnswers(r){
 }
 function playerReacts(x){
   const v=pickI(x.io);say(player,x.io[v]);sfx('rx');st.rx++;conv.quiet=0;
-  if(rete.on){rete.dici({k:'x',x:REAZIONI.indexOf(x),v});newOffer();return}
+  if(rete.on&&neighbors().some(n=>n.remote)){rete.dici({k:'x',x:REAZIONI.indexOf(x),v});newOffer();return}
   const ns=neighbors();
   if(ns.length&&Math.random()<.75){const n=pick(ns);later(1200,()=>{if(stillWith(n)){say(n,pick(x.npc));sfx('re')}})}
   newOffer();
@@ -106,7 +106,7 @@ function update(dt){
   if(!st.playing)return;
   rete.tick();
   if(conv.asked){conv.asked.t-=dt;if(conv.asked.t<=0||!stillWith(conv.asked.by)){conv.asked=null;refresh()}}
-  if(!rete.on)finti(dt);
+  finti(dt);
   st.cig-=dt/600;   // la sigaretta dura 10 minuti
   $('paper').style.width=Math.max(0,st.cig*80)+'%';
   const s=Math.floor((performance.now()-st.t0)/1000);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -120,12 +120,13 @@ function finti(dt){
   st.chat-=dt;
   if(st.chat<=0){
     st.chat=7+Math.random()*5;
-    const bs=benches.filter(b=>b!==(player.seat&&player.seat.b)&&b.seats.filter(Boolean).length>=2);
-    if(bs.length){const occ=pick(bs).seats.filter(Boolean).sort(()=>Math.random()-.5);npcChat(occ[0],occ[1],true)}
+    const fake=s=>s&&s.finto&&!s.leaving;
+    const bs=benches.filter(b=>b!==(player.seat&&player.seat.b)&&b.seats.filter(fake).length>=2);
+    if(bs.length){const occ=pick(bs).seats.filter(fake).sort(()=>Math.random()-.5);npcChat(occ[0],occ[1],true)}
   }
   /* sulla tua panchina: se c'è silenzio, qualcuno ti fa una domanda (o la fa a un altro) */
   const ns=neighbors();
-  if(ns.length&&!conv.asked){
+  if(ns.length&&!conv.asked&&!ns.some(n=>n.remote||n.leaving)){   // solo tra finti: con le persone vere parlano loro
     conv.quiet+=dt;
     if(conv.quiet>conv.wait){
       conv.quiet=0;conv.wait=8+Math.random()*7;
@@ -136,11 +137,11 @@ function finti(dt){
   /* nessuno fuma da solo: se ti siedi da solo, qualcuno arriva */
   if(player.seat&&!neighbor()){
     st.alone+=dt;
-    if(st.alone>3&&!wanderer.seat&&!wanderer.pending){const b=player.seat.b,i=freeSeat(b);if(i>=0)goSeat(wanderer,b,i)}
+    if(st.alone>3&&npcs.includes(wanderer)&&!wanderer.leaving&&!wanderer.seat&&!wanderer.pending){const b=player.seat.b,i=freeSeat(b);if(i>=0)goSeat(wanderer,b,i)}
   }else st.alone=0;
   /* ogni tanto qualcuno finisce la sigaretta e lascia un mozzicone */
   st.drop-=dt;
-  if(st.drop<=0){
+  if(st.drop<=0&&!rete.on){   // online i mozziconi sono solo quelli veri, salvati
     st.drop=18+Math.random()*20;
     const sd=npcs.filter(n=>n.seat);
     if(sd.length){const n=sd[Math.floor(Math.random()*sd.length)];dropButt(n.x-4+Math.random()*8,n.seat.b.y+18+Math.random()*10)}
