@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smoke Alone: prototipo piazza</title>
+<meta name="claude:search" content="Prototipo giocabile di Smoke Alone, una piazza virtuale in pixel art vista dall'alto, in formato verticale per telefono. Scegli nickname, cappellino e maglietta, tocchi una panchina per sederti accanto ad altri personaggi che fumano e mandi reazioni preimpostate; la sessione finisce quando finisce la sigaretta. Stile retro notturno a 8 bit, tipo gioco di ruolo per console portatile. C'è una radio a 8 bit generata dalla pagina, con due stazioni e piccoli effetti sonori. I personaggi nella piazza sono finti, di esempio.">
+<link rel="preload" href="fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="screen" id="start">
+  <div class="card">
+    <h2>Crea il tuo personaggio</h2>
+    <canvas id="prevCv" aria-label="Anteprima animata del tuo personaggio"></canvas>
+    <label class="row">Nickname
+      <input id="nick" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <span class="note" id="nickNote">Solo lettere e numeri, da 2 a 10.</span>
+    </label>
+    <div class="row"><span>Cappello</span><div class="opts" id="optHat"></div></div>
+    <div class="row" id="rowCap"><span>Colore cappello</span><div class="sw" id="swCap"></div></div>
+    <div class="row"><span>Giacca</span><div class="sw" id="swShirt"></div></div>
+    <div class="row"><span>Carnagione</span><div class="sw" id="swSkin"></div></div>
+    <label class="check"><input type="checkbox" id="adult"> Ho almeno 18 anni</label>
+    <button class="go" id="enter" disabled>Entra in piazza</button>
+  </div>
+</div>
+
+<div id="load" role="button" tabindex="0" aria-label="Tocca per iniziare">
+  <img class="logo-img" alt="Smoke Alone" hidden>
+  <p class="claim">You'll never smoke alone.</p>
+  <canvas id="introCv" aria-hidden="true"></canvas>
+  <p id="tap" hidden>Tocca per iniziare</p>
+</div>
+
+<header class="top">
+  <b>SMOKE <span>ALONE</span></b>
+  <div class="on">● <span id="online">6</span> in piazza</div>
+</header>
+<div class="demo"><span>Nel cestino: <b id="picked">0</b></span><span class="btns"><button id="mute" aria-pressed="false" aria-label="Suoni accesi o spenti">Suoni: sì</button><button id="radio" aria-label="Radio: cambia stazione o spegni">♪ Radio: Notte</button></span></div>
+
+<div class="stage">
+  <canvas id="cv" aria-label="Piazza in pixel art con panchine e personaggi"></canvas>
+
+  <div class="ov" id="end" hidden>
+    <h1>Sigaretta <span>finita</span></h1>
+    <p id="stats"></p>
+    <p id="endNote">Hai lasciato un mozzicone in piazza.</p>
+    <h2 class="ask">Ne fumi un'altra?</h2>
+    <div class="two"><button class="go" id="again">Sì, accendila</button><button class="go alt" id="stop">No, basta così</button></div>
+  </div>
+
+  <div class="ov" id="howto" hidden>
+    <h1>Come <span>funziona</span></h1>
+    <ol class="how">
+      <li><span><b>Siediti</b> su una panchina e chiacchiera con chi c'è.</span></li>
+      <li><span><b>Raccogli</b> i mozziconi a terra e <b>buttali</b> nel cestino accanto al lampione.</span></li>
+      <li><span><b>Esci</b> dal passaggio in alto: rientri da sotto.</span></li>
+      <li><span>Quando hai finito, <b>Spegni</b>. Vicino al cestino, il mozzicone non resta a terra.</span></li>
+    </ol>
+    <button class="go" id="gotit">Ho capito</button>
+  </div>
+
+  <div class="ov" id="bye" hidden>
+    <img class="logo-img small" alt="Smoke Alone" hidden>
+    <p>Alla prossima pausa.<br>You'll never smoke alone.</p>
+    <button class="go" id="back">Torna in piazza</button>
+    <button class="go alt" id="edit">Cambia personaggio</button>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="cigrow">
+    <div class="cig" aria-hidden="true"><i class="f"></i><i class="p" id="paper"></i><i class="e"></i></div>
+    <span id="time">0:00</span>
+    <button id="stub">Spegni</button>
+  </div>
+  <div id="hint">Raccogli i mozziconi a terra e buttali nel cestino. Oppure tocca una panchina per sederti.</div>
+  <div class="rx" id="rx"></div>
+</section>
+
+<script src="js/piazza.js"></script>
+<script src="js/omini.js"></script>
+<script src="js/logo.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/dialoghi.js"></script>
+<script src="js/caricamento.js"></script>
+<script src="js/gioco.js"></script>
+<script src="js/personaggio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

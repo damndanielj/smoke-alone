@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smoke Alone: prototipo piazza</title>
+<meta name="claude:search" content="Prototipo giocabile di Smoke Alone, una piazza virtuale in pixel art vista dall'alto, in formato verticale per telefono. Scegli nickname, cappellino e maglietta, tocchi una panchina per sederti accanto ad altri personaggi che fumano e mandi reazioni preimpostate; la sessione finisce quando finisce la sigaretta. Stile retro notturno a 8 bit, tipo gioco di ruolo per console portatile. C'è una radio a 8 bit generata dalla pagina, con due stazioni e piccoli effetti sonori. I personaggi nella piazza sono finti, di esempio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14131f;--panel:#1d1c2c;--line:#34334a;--ink:#f1eee4;--mute:#9a97b3;--hot:#ff8a3c;--sun:#ffd27a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Silkscreen,ui-monospace,monospace;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;align-items:center;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:11px}
+.top b{font-size:14px;letter-spacing:1px}
+.top b span{color:var(--hot)}
+.top .on{color:var(--sun)}
+.demo{width:100%;max-width:440px;padding:0 12px 6px;font-size:9px;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.demo button{background:none;border:2px solid var(--line);padding:4px 6px;font-size:9px;color:var(--sun);white-space:nowrap}
+</style>
+<header class="top">
+  <b>SMOKE <span>ALONE</span></b>
+  <div class="on">● <span id="online">6</span> in piazza</div>
+</header>
+<div class="demo"><span>Prototipo: personaggi finti, di esempio.</span><button id="radio" aria-label="Radio: cambia stazione o spegni">♪ Radio: Notte</button></div>
+
+<style>
+.stage{position:relative;height:calc(100dvh - 206px);max-height:calc((100vw) * 1.4);aspect-ratio:180/252;max-width:100vw}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;border-top:2px solid var(--line);border-bottom:2px solid var(--line)}
+.ov{position:absolute;inset:0;background:rgba(15,14,24,.93);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:18px;text-align:center}
+.ov[hidden]{display:none}
+.ov h1{font-size:20px;letter-spacing:1px}
+.ov h1 span{color:var(--hot)}
+.ov p{font-size:10px;color:var(--mute);line-height:1.5}
+.ov label{font-size:10px;color:var(--mute);text-align:left}
+.ov input{width:100%;margin-top:4px;padding:10px;background:#0f0e18;border:2px solid var(--line);color:var(--ink);font:inherit;font-size:14px;border-radius:0}
+.sw{display:flex;gap:6px;margin-top:4px}
+.sw button{flex:1;height:26px;border:2px solid transparent}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.go{padding:12px;background:var(--hot);color:#1a1206;border:0;font-size:13px;font-weight:700}
+</style>
+<div class="stage">
+  <canvas id="cv" aria-label="Piazza in pixel art con panchine e personaggi"></canvas>
+
+  <div class="ov" id="start">
+    <h1>SMOKE <span>ALONE</span></h1>
+    <p>You'll never smoke alone.</p>
+    <label>Nickname
+      <input id="nick" maxlength="10" value="ospite" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Cappellino<div class="sw" id="swCap"></div></label>
+    <label>Maglietta<div class="sw" id="swShirt"></div></label>
+    <button class="go" id="enter">Entra in piazza</button>
+    <p>Entrando confermi di avere almeno 18 anni.</p>
+  </div>
+
+  <div class="ov" id="end" hidden>
+    <h1>Sigaretta <span>finita</span></h1>
+    <p id="stats"></p>
+    <p>Hai lasciato un mozzicone in piazza.</p>
+    <button class="go" id="again">Rientra in piazza</button>
+  </div>
+</div>
+
+<style>
+.panel{width:100%;max-width:440px;height:138px;padding:8px 12px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.cigrow{display:flex;align-items:center;gap:8px;font-size:9px;color:var(--mute)}
+.cig{flex:1;height:10px;display:flex;background:#0f0e18}
+.cig i{display:block;height:100%}
+.cig .f{width:16%;background:#c98a4a}
+.cig .p{background:#f4f1e8}
+.cig .e{width:5px;background:var(--hot)}
+.cigrow button{background:none;border:2px solid var(--line);padding:4px 6px;font-size:9px}
+#hint{font-size:10px;color:var(--mute);line-height:1.4;min-height:14px}
+.rx{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rx button{background:#2a2940;border:2px solid var(--line);padding:8px 2px;font-size:9px;line-height:1.2}
+.rx button:active{background:var(--hot);color:#1a1206}
+.rx button.wide{grid-column:1/-1;background:var(--sun);color:#1a1206;border-color:var(--sun)}
+</style>
+<section class="panel">
+  <div class="cigrow">
+    <div class="cig" aria-hidden="true"><i class="f"></i><i class="p" id="paper"></i><i class="e"></i></div>
+    <span id="time">0:00</span>
+    <button id="stub">Spegni</button>
+  </div>
+  <div id="hint">Tocca una panchina per sederti.</div>
+  <div class="rx" id="rx"></div>
+</section>
+
+<script>
+const W=180,H=252,S=4;
+const cv=document.getElementById('cv');cv.width=W*S;cv.height=H*S;
+const ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function hash(x,y){let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const c=[n>>16,(n>>8)&255,n&255].map(v=>clamp(Math.round(v*f),0,255));return'rgb('+c.join(',')+')'}
+
+/* ---------- terreno, disegnato una volta ---------- */
+const ground=document.createElement('canvas');ground.width=W;ground.height=H;
+(function(){
+  const g=ground.getContext('2d');
+  const r=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  r(0,0,W,H,'#211f33');
+  const dark=['#2d2c44','#31304a','#2a2940'],light=['#3f3d5a','#454362','#3a3854'];
+  for(let j=0;j<H/6;j++)for(let i=-1;i<W/8+1;i++){
+    const x=i*8+(j%2?4:0),y=j*6;
+    const d=Math.hypot(x+4-90,(y+3-112)*1.15);
+    const pal=d<46?light:dark;
+    r(x,y,7,5,pal[Math.floor(hash(i,j)*3)]);
+    if(hash(i+50,j)>.9)r(x+2,y+2,2,1,'#211f33');
+  }
+  /* siepe in alto e ai lati, con ingresso in basso */
+  r(0,0,W,16,'#173326');r(0,16,W,2,'#0f2219');
+  r(0,0,6,H,'#173326');r(W-6,0,6,H,'#173326');
+  r(0,H-8,70,8,'#173326');r(110,H-8,70,8,'#173326');
+  for(let i=0;i<70;i++){const x=Math.floor(hash(i,7)*W),y=Math.floor(hash(i,9)*14);r(x,y,2,1,'#245a3c')}
+  for(let i=0;i<60;i++){const y=Math.floor(hash(i,3)*H);r(hash(i,4)>.5?1:W-4,y,2,1,'#245a3c')}
+  /* zerbino d'ingresso */
+  r(74,H-8,32,8,'#2d2c44');for(let i=0;i<8;i++)r(76+i*4,H-6,2,4,'#454362');
+})();
+
+/* ---------- oggetti ---------- */
+const lamps=[{x:90,y:112},{x:14,y:36},{x:166,y:36},{x:14,y:226},{x:166,y:226}];
+const trees=[{x:60,y:30},{x:120,y:30},{x:16,y:112},{x:164,y:112}];
+const benches=[
+  {x:22,y:60,w:26,seats:[null,null]},
+  {x:132,y:60,w:26,seats:[null,null]},
+  {x:22,y:156,w:26,seats:[null,null]},
+  {x:132,y:156,w:26,seats:[null,null]},
+  {x:70,y:206,w:40,seats:[null,null],mural:true}
+];
+const seatPos=(b,i)=>({x:b.x+(i?b.w-7:7),y:b.y+9});
+const butts=[{x:30,y:74},{x:52,y:70},{x:140,y:172},{x:100,y:120},{x:84,y:222},{x:150,y:76},{x:40,y:170}];
+const signs=['kira','tommi','sbuffo','lella'];
+const CAPS=['#e5484d','#f2c94c','#4aa3df','#6fcf97','#f2f2f2','#b98cf0'];
+const SHIRTS=['#3b6fd4','#d4573b','#2f9e77','#8a5ad6','#d9d3c3','#2a2940'];
+const SKINS=['#f0c8a0','#d9a577','#a8744e','#7a4f33'];
+
+function mk(name,cap,shirt,skin,x,y){return{name,cap:CAPS[cap],shirt:SHIRTS[shirt],skin:SKINS[skin],x,y,tx:null,ty:null,seat:null,pending:null,puff:Math.random()*1.5,bubble:null,step:0}}
+const npcs=[mk('luna',5,4,0,0,0),mk('il_gio',1,5,2,0,0),mk('marti',3,1,1,0,0),mk('zaza',4,3,3,0,0),mk('ale_px',2,2,1,150,118)];
+function sit(e,b,i){b.seats[i]=e;e.seat={b,i};const p=seatPos(b,i);e.x=p.x;e.y=p.y;e.tx=e.ty=null;e.pending=null}
+sit(npcs[0],benches[0],0);sit(npcs[1],benches[1],0);sit(npcs[2],benches[1],1);sit(npcs[3],benches[3],1);
+const wanderer=npcs[4];
+const player=mk('ospite',0,0,0,90,138);player.me=true;
+const all=()=>[...npcs,player];
+const st={playing:false,cig:1,t0:0,rx:0,alone:0,key:'',signed:false,chat:4};
+
+function stand(e){if(!e.seat)return;const{b,i}=e.seat;b.seats[i]=null;e.seat=null;e.y=b.y+15}
+function goSeat(e,b,i){stand(e);e.pending={b,i};e.tx=seatPos(b,i).x;e.ty=b.y+15}
+function say(e,text){e.bubble={text,t:2.8}}
+
+/* ---------- disegno ---------- */
+function drawBench(b){
+  const{x,y,w}=b;
+  R(x+1,y+8,2,3,'#17121a');R(x+w-3,y+8,2,3,'#17121a');
+  if(b.mural){
+    const c=['#e5484d','#f2c94c','#4aa3df','#6fcf97','#b98cf0','#ff8a3c'];
+    for(let i=0;i<w;i+=4)R(x+i,y,4,4,c[(i/4)%6]);
+    R(x,y+4,w,4,'#d9d3c3');
+    for(let i=0;i<w-2;i+=3)R(x+1+i,y+5+(i%2),2,1,c[(i/3+2)%6]);
+  }else{
+    R(x,y,w,4,'#8a5a34');R(x,y,w,1,'#b07a48');R(x,y+4,w,4,'#6e4526');
+    for(let i=6;i<w;i+=7)R(x+i,y+1,1,7,'#59371d');
+  }
+}
+function drawTree(t){
+  R(t.x-1,t.y,3,5,'#4a3424');
+  R(t.x-5,t.y-11,11,9,'#1f5a3b');R(t.x-7,t.y-8,15,5,'#1f5a3b');R(t.x-3,t.y-13,7,2,'#1f5a3b');
+  R(t.x-3,t.y-11,3,2,'#2f7a50');R(t.x+2,t.y-7,2,2,'#2f7a50');
+}
+function drawLamp(l){R(l.x,l.y-18,1,18,'#0d0c14');R(l.x-1,l.y-1,3,2,'#0d0c14');R(l.x-2,l.y-21,5,3,'#ffd27a');R(l.x-1,l.y-22,3,1,'#fff1c4')}
+function glow(l){
+  const g=ctx.createRadialGradient(l.x,l.y-6,2,l.x,l.y-6,40);
+  g.addColorStop(0,'rgba(255,200,110,.30)');g.addColorStop(1,'rgba(255,200,110,0)');
+  ctx.fillStyle=g;ctx.fillRect(l.x-40,l.y-46,80,80);
+}
+function drawChar(e){
+  const cx=Math.round(e.x),by=Math.round(e.y),seated=!!e.seat,walk=e.tx!==null;
+  if(!seated)R(cx-4,by-1,8,2,'rgba(0,0,0,.3)');
+  const a=walk&&Math.floor(e.step*8)%2;
+  R(cx-3,by-3,2,seated?2:(a?2:3),'#191824');R(cx+1,by-3,2,seated?2:(a?3:2),'#191824');
+  R(cx-4,by-8,8,5,e.shirt);R(cx-5,by-8,1,4,shade(e.shirt,.8));R(cx+4,by-8,1,4,shade(e.shirt,.8));
+  R(cx-5,by-4,1,1,e.skin);
+  R(cx-3,by-13,6,5,e.skin);
+  R(cx-3,by-16,6,3,e.cap);R(cx-4,by-13,8,1,shade(e.cap,.7));
+  R(cx-2,by-11,1,1,'#191824');R(cx+1,by-11,1,1,'#191824');
+  R(cx+4,by-9,1,1,e.skin);R(cx+3,by-9,3,1,'#f4f1e8');R(cx+6,by-9,1,1,e.puff<.25?'#ffd27a':'#ff8a3c');
+}
+function label(e){
+  const cx=Math.round(e.x),by=Math.round(e.y)-(e.seat&&e.seat.i===1&&e.seat.b.seats[0]?10:0);
+  ctx.font='8px Silkscreen, monospace';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const w=Math.ceil(ctx.measureText(e.name).width);
+  const x=clamp(cx,w/2+3,W-w/2-3);
+  R(x-w/2-2,by-27,w+3,9,'rgba(15,14,24,.6)');
+  ctx.fillStyle=e.me?'#ffd27a':'#f1eee4';ctx.fillText(e.name,Math.round(x),by-20);
+  if(e.bubble){
+    const bw=Math.ceil(ctx.measureText(e.bubble.text).width)+6;
+    const bx=clamp(cx,bw/2+2,W-bw/2-2);
+    R(bx-bw/2,by-41,bw,12,'#f1eee4');R(cx-1,by-29,3,2,'#f1eee4');
+    ctx.fillStyle='#191824';ctx.fillText(e.bubble.text,Math.round(bx),by-32);
+  }
+}
+const smoke=[];
+
+/* ---------- logica ---------- */
+function move(e,dt){
+  if(e.tx===null)return;
+  const sp=46*dt;e.step+=dt;
+  const dx=e.tx-e.x,dy=e.ty-e.y;
+  if(Math.abs(dx)>.5)e.x+=Math.sign(dx)*Math.min(Math.abs(dx),sp);
+  else if(Math.abs(dy)>.5)e.y+=Math.sign(dy)*Math.min(Math.abs(dy),sp);
+  else{
+    e.tx=e.ty=null;
+    if(e.pending){const{b,i}=e.pending;if(!b.seats[i]){sit(e,b,i);if(e.me)sfx('sit')}else{e.pending=null;if(e.me)$('hint').textContent='Posto occupato, prova un altro.'}}
+  }
+}
+const neighbor=()=>player.seat?player.seat.b.seats[1-player.seat.i]:null;
+const PAIR=[['oggi e infinita','a chi lo dici'],['ultimo tiro e rientro','aspetta, vengo'],['fa freddo eh','sempre']];
+function update(dt){
+  for(const e of all()){
+    move(e,dt);
+    e.puff-=dt;
+    if(e.puff<=0){e.puff=.7+Math.random()*1.6;smoke.push({x:e.x+6,y:e.y-11,a:.7,s:2,d:Math.random()*6})}
+    if(e.bubble&&(e.bubble.t-=dt)<=0)e.bubble=null;
+  }
+  for(const p of smoke){p.y-=7*dt;p.x+=Math.sin(p.y/5+p.d)*4*dt;p.a-=dt*.4;if(p.a<.4)p.s=3}
+  for(let i=smoke.length-1;i>=0;i--)if(smoke[i].a<=0)smoke.splice(i,1);
+  if(!st.playing)return;
+  st.chat-=dt;
+  if(st.chat<=0){st.chat=9;const l=PAIR[Math.floor(Math.random()*3)];say(npcs[1],l[0]);setTimeout(()=>say(npcs[2],l[1]),1400)}
+  /* nessuno fuma da solo: se ti siedi da solo, qualcuno arriva */
+  if(player.seat&&!neighbor()){
+    st.alone+=dt;
+    if(st.alone>3&&!wanderer.seat&&!wanderer.pending)goSeat(wanderer,player.seat.b,1-player.seat.i);
+  }else st.alone=0;
+  st.cig-=dt/110;
+  $('paper').style.width=Math.max(0,st.cig*80)+'%';
+  const s=Math.floor((performance.now()-st.t0)/1000);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(st.cig<=0)endSession();
+  const nb=neighbor();
+  const key=(player.seat?benches.indexOf(player.seat.b)+'-':'x-')+(nb?nb.name:'')+st.signed+signs.length;
+  if(key!==st.key){st.key=key;renderPanel()}
+}
+const RX=[['Ciao!','ciao!'],['Come va?','si tira avanti'],['Anche tu qui?','sempre qui'],['Che giornata','non dirmelo'],['Hai da accendere?','tieni'],['Buona pausa','anche a te']];
+function renderPanel(){
+  const rx=$('rx'),hint=$('hint'),nb=neighbor();rx.innerHTML='';
+  if(!player.seat){hint.textContent='Tocca una panchina per sederti.';return}
+  const mural=player.seat.b.mural;
+  if(mural&&!st.signed){
+    const b=document.createElement('button');b.className='wide';b.textContent='Firma la panchina';
+    b.onclick=()=>{signs.push(player.name);st.signed=true};rx.appendChild(b);
+  }
+  if(mural)hint.textContent='Panchina murales. Firme: '+signs.slice(-6).join(' · ');
+  else hint.textContent=nb?'Sei sulla panchina con '+nb.name+'. Manda una reazione.':'Nessuno qui, per ora.';
+  if(nb&&!(mural&&!st.signed))for(const[q,a]of RX){
+    const b=document.createElement('button');b.textContent=q;
+    b.onclick=()=>{say(player,q.toLowerCase());sfx('rx');st.rx++;const n=neighbor();if(n)setTimeout(()=>{if(neighbor()===n){say(n,a);sfx('re')}},1100)};
+    rx.appendChild(b);
+  }
+}
+function endSession(){
+  if(!st.playing)return;st.playing=false;sfx('end');
+  butts.push({x:Math.round(player.x)+5,y:Math.round(player.y)+3});
+  const s=Math.floor((performance.now()-st.t0)/1000);
+  $('stats').textContent='Sessione: '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · reazioni inviate: '+st.rx;
+  $('end').hidden=false;
+}
+function startSession(){
+  stand(player);player.x=90;player.y=138;player.tx=player.ty=null;player.pending=null;player.bubble=null;
+  st.playing=true;st.cig=1;st.rx=0;st.alone=0;st.key='';st.t0=performance.now();
+  $('start').hidden=true;$('end').hidden=true;
+}
+
+/* ---------- audio: radio a 8 bit generata, niente file ---------- */
+let ac=null,master,lp,nextT=0,beat=0,station=0;
+const ST=[
+  {name:'Notte',bpm:74,ch:[[57,60,64,67],[53,57,60,64],[48,52,55,59],[55,59,62,65]]},
+  {name:'Bar',bpm:104,ch:[[50,53,57,60],[55,59,62,65],[48,52,55,59],[57,60,64,67]]},
+  null
+];
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function tone(type,f,t,d,g,dest){
+  const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=f;
+  v.gain.setValueAtTime(.0001,t);v.gain.linearRampToValueAtTime(g,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(v);v.connect(dest);o.start(t);o.stop(t+d+.03);
+}
+function audioInit(){
+  try{
+    if(!ac){
+      const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
+      ac=new A();master=ac.createGain();master.gain.value=.5;master.connect(ac.destination);
+      lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1300;lp.connect(master);
+      nextT=ac.currentTime+.1;setInterval(sched,100);
+    }
+    if(ac.state==='suspended')ac.resume();
+  }catch(e){ac=null}
+}
+function sched(){
+  if(!ac||ac.state!=='running')return;
+  const s=ST[station];if(!s){nextT=ac.currentTime+.1;return}
+  if(nextT<ac.currentTime)nextT=ac.currentTime+.05;
+  const sd=60/s.bpm/2;
+  while(nextT<ac.currentTime+.3){
+    const c=s.ch[Math.floor(beat/8)%4],i=beat%8;
+    if(i===0||i===5)tone('triangle',hz(c[0]-12),nextT,sd*2.4,.45,lp);
+    if(i===0)for(const n of c)tone('sine',hz(n),nextT,sd*7.5,.05,lp);
+    tone('square',hz(c[[0,1,2,3,2,1,2,3][i]]+12),nextT,sd*.9,.05,lp);
+    beat++;nextT+=sd;
+  }
+}
+function sfx(k){
+  if(!ac||ac.state!=='running'||!ST[station])return;
+  const t=ac.currentTime;
+  if(k==='rx'){tone('square',880,t,.07,.08,master);tone('square',1320,t+.07,.09,.08,master)}
+  if(k==='re'){tone('square',660,t,.07,.07,master);tone('square',990,t+.07,.09,.07,master)}
+  if(k==='sit')tone('triangle',110,t,.18,.5,master);
+  if(k==='light'){tone('square',2400,t,.03,.06,master);tone('square',1800,t+.09,.03,.06,master);tone('sawtooth',300,t+.14,.25,.05,master)}
+  if(k==='end')[523,392,330,262].forEach((f,i)=>tone('triangle',f,t+i*.14,.2,.25,master));
+}
+$('radio').onclick=()=>{
+  station=(station+1)%3;audioInit();
+  $('radio').textContent=ST[station]?'♪ Radio: '+ST[station].name:'♪ Radio: spenta';
+};
+
+/* ---------- input ---------- */
+cv.addEventListener('pointerdown',ev=>{
+  if(!st.playing)return;
+  const r=cv.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*W,y=(ev.clientY-r.top)/r.height*H;
+  const b=benches.find(b=>x>=b.x-6&&x<=b.x+b.w+6&&y>=b.y-12&&y<=b.y+20);
+  if(b){
+    let i=x<b.x+b.w/2?0:1;
+    if(b.seats[i]&&b.seats[i]!==player)i=1-i;
+    if(b.seats[i]&&b.seats[i]!==player){$('hint').textContent='Panchina piena, prova un\'altra.';return}
+    if(player.seat&&player.seat.b===b&&player.seat.i===i)return;
+    goSeat(player,b,i);
+  }else{stand(player);player.pending=null;player.tx=clamp(x,12,168);player.ty=clamp(y,28,240)}
+});
+function swatches(id,list,prop){
+  const box=$(id);
+  list.forEach((c,n)=>{const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label','colore '+(n+1));b.setAttribute('aria-pressed',n===0);
+    b.onclick=()=>{player[prop]=c;[...box.children].forEach(k=>k.setAttribute('aria-pressed',k===b))};box.appendChild(b)});
+}
+swatches('swCap',CAPS,'cap');swatches('swShirt',SHIRTS,'shirt');
+$('enter').onclick=()=>{player.name=($('nick').value.replace(/[^\w]/g,'').slice(0,10)||'ospite').toLowerCase();audioInit();startSession();setTimeout(()=>sfx('light'),150)};
+$('again').onclick=()=>{audioInit();startSession();setTimeout(()=>sfx('light'),150)};
+$('stub').onclick=endSession;
+$('online').textContent=npcs.length+1;
+
+/* ---------- ciclo ---------- */
+let last=performance.now();
+function frame(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);
+  ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(ground,0,0);
+  lamps.forEach(glow);
+  for(const b of butts){R(b.x,b.y,2,1,'#d9d3c3');R(b.x+2,b.y,1,1,'#c98a4a')}
+  const list=[];
+  trees.forEach(o=>list.push({k:o.y+4,f:()=>drawTree(o)}));
+  lamps.forEach(o=>list.push({k:o.y,f:()=>drawLamp(o)}));
+  benches.forEach(o=>list.push({k:o.y+8,f:()=>drawBench(o)}));
+  all().forEach(o=>list.push({k:o.seat?o.seat.b.y+8.5:o.y,f:()=>drawChar(o)}));
+  list.sort((a,b)=>a.k-b.k).forEach(o=>o.f());
+  for(const p of smoke)R(p.x,p.y,p.s,p.s,'rgba(215,215,235,'+p.a.toFixed(2)+')');
+  all().forEach(label);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
