@@ -87,6 +87,7 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:4px}
 .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .opts button{background:#2a2f3d;padding:10px 2px;font-size:9px}
 .opts button[aria-pressed=true]{background:var(--hot);color:#1a1206}
+.row[hidden],.note[hidden]{display:none}
 .row.off{opacity:.35;pointer-events:none}
 .card .sw{margin:0}
 .card .sw button{height:30px}
@@ -107,3 +108,5 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:4px}
 .how li{counter-increment:n;display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start}
 .how li::before{content:counter(n);width:22px;height:22px;display:grid;place-items:center;background:var(--hot);color:#1a1206;font-weight:700}
 .how b{color:var(--sun);font-weight:400}
+#rowPin input{letter-spacing:6px;width:7em}
+#enterNote{margin:2px 0 8px;font-size:10px;line-height:1.4}

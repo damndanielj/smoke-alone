@@ -22,9 +22,13 @@ JavaScript semplici, con un `<canvas>`.
 | `js/audio.js` | radio a 8 bit ed effetti sonori, generati dalla pagina |
 | `js/caricamento.js` | schermata di caricamento |
 | `js/dialoghi.js` | **tutti i testi delle conversazioni** (si possono modificare) |
+| `js/config.js` | **indirizzo e chiave pubblica di Supabase** (vuoto = modalità prova) |
+| `js/rete.js` | la piazza online: presenza, frasi in panchina, mozziconi e firme condivisi |
 | `js/gioco.js` | movimento, conversazioni, mozziconi, sessione |
 | `js/personaggio.js` | schermata "Crea il tuo personaggio" |
 | `js/main.js` | tocchi, pulsanti e ciclo di disegno |
+| `supabase/setup.sql` | il database da incollare in Supabase |
+| `supabase/LEGGIMI.md` | **come attivare l'online** e la struttura dei dati |
 | `fonts/` | font Silkscreen (licenza SIL OFL, vedi `fonts/OFL.txt`) |
 | `originale/` | il primo prototipo, per riferimento |
 

@@ -1,11 +1,23 @@
 /* ---------- schermata "Crea il tuo personaggio" ---------- */
 const HATS=[['berretto','Berretto'],['cappellino','Cappellino'],['cappuccio','Cappuccio'],['nessuno','Nessuno']];
 
+/* parole vietate nei nickname. La stessa lista è in supabase/setup.sql:
+   quella decide davvero, questa serve solo ad avvisare subito. */
+const VIETATE=['cazzo','merda','troia','puttan','stronz','vaffanc','fanculo','coglion','minchi','zoccol',
+  'bastard','porcodio','dioporco','diocan','madonnaputt','culo','tette','suca','pompin','mignott','frocio',
+  'froci','ricchion','negro','negri','nazi','hitler','fuck','shit','bitch','cunt','nigga','nigger','faggot',
+  'whore','slut','pussy','porn','sex','dick','penis','vagin','admin','ospite','smokealone','moderator'];
+const norm=t=>t.toLowerCase().replace(/[013457]/g,c=>'oieast'['013457'.indexOf(c)]).replace(/(.)\1+/g,'$1');
+function nickVietato(n){
+  const a=norm(n),b=norm(n.replace(/[0-9]/g,''));
+  return VIETATE.some(v=>{v=norm(v);return a.includes(v)||b.includes(v)});
+}
+
 /* le scelte vengono ricordate dal telefono (localStorage) */
 const look=(function(){
   let d={};try{d=JSON.parse(localStorage.getItem('smokealone.personaggio')||'{}')||{}}catch(e){}
   return{
-    nick:typeof d.nick==='string'&&/^[a-z0-9]{2,10}$/.test(d.nick)?d.nick:'ospite',
+    nick:typeof d.nick==='string'&&/^[a-z0-9]{2,10}$/.test(d.nick)?d.nick:'',
     hat:HATS.some(h=>h[0]===d.hat)?d.hat:'berretto',
     cap:CAPS.includes(d.cap)?d.cap:CAPS[0],
     shirt:SHIRTS.includes(d.shirt)?d.shirt:SHIRTS[0],
@@ -14,12 +26,18 @@ const look=(function(){
   };
 })();
 function saveLook(){try{localStorage.setItem('smokealone.personaggio',JSON.stringify(look))}catch(e){}}
-const nickOk=()=>/^[a-z0-9]{2,10}$/.test(look.nick);
+const nickOk=()=>/^[a-z0-9]{2,10}$/.test(look.nick)&&!nickVietato(look.nick);
+/* il PIN serve solo online, e non sul telefono dove il personaggio è già tuo */
+let chiediPin=false;
+const pinServe=()=>rete.configurata&&(chiediPin||!(rete.locale()&&rete.locale().nick===look.nick));
+const pinOk=()=>!pinServe()||/^[0-9]{4}$/.test($('pin').value);
 function changed(){
   player.hat=look.hat;player.cap=look.cap;player.shirt=look.shirt;player.skin=look.skin;player.name=look.nick;
   $('rowCap').classList.toggle('off',look.hat==='cappuccio'||look.hat==='nessuno');
-  $('enter').disabled=!(look.adult&&nickOk());
+  $('rowPin').hidden=!pinServe();
+  $('enter').disabled=!(look.adult&&nickOk()&&pinOk());
   $('nickNote').classList.toggle('bad',!nickOk());
+  $('nickNote').textContent=look.nick&&nickVietato(look.nick)?'Questo nickname non si può usare.':'Solo lettere e numeri, da 2 a 10.';
   saveLook();prev.hop();
 }
 function pressOnly(box,b){[...box.children].forEach(k=>k.setAttribute('aria-pressed',k===b))}
@@ -28,14 +46,14 @@ function colorRow(id,list,key,name){
   list.forEach((c,n)=>{
     const b=document.createElement('button');b.type='button';b.style.background=c;
     b.setAttribute('aria-label',name+' '+(n+1));b.setAttribute('aria-pressed',look[key]===c);
-    b.onclick=()=>{look[key]=c;pressOnly(box,b);changed()};box.appendChild(b);
+    b.dataset.v=c;b.onclick=()=>{look[key]=c;pressOnly(box,b);changed()};box.appendChild(b);
   });
 }
 (function(){
   const box=$('optHat');
   HATS.forEach(([v,l])=>{
     const b=document.createElement('button');b.type='button';b.textContent=l;b.setAttribute('aria-pressed',look.hat===v);
-    b.onclick=()=>{look.hat=v;pressOnly(box,b);changed()};box.appendChild(b);
+    b.dataset.v=v;b.onclick=()=>{look.hat=v;pressOnly(box,b);changed()};box.appendChild(b);
   });
 })();
 colorRow('swCap',CAPS,'cap','colore cappello');
@@ -49,9 +67,55 @@ $('nick').addEventListener('input',()=>{
 });
 $('adult').checked=look.adult;
 $('adult').addEventListener('change',()=>{look.adult=$('adult').checked;sfx('tap');changed()});
-$('enter').onclick=()=>{
-  if(!(look.adult&&nickOk()))return;
-  changed();audioInit();startSession();setTimeout(()=>sfx('light'),150);
+$('nick').addEventListener('input',()=>{chiediPin=false;$('enterNote').hidden=true;changed()});
+$('pin').addEventListener('input',()=>{
+  const v=$('pin').value.replace(/[^0-9]/g,'').slice(0,4);if(v!==$('pin').value)$('pin').value=v;
+  $('enterNote').hidden=true;changed();
+});
+/* dopo aver ripreso il personaggio da un altro telefono, mostra le scelte salvate */
+function segnaScelte(){
+  [['optHat','hat'],['swCap','cap'],['swShirt','shirt'],['swSkin','skin']].forEach(([id,k])=>
+    [...$(id).children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===look[k])));
+}
+const ERRORI={
+  nick_non_valido:'Il nickname deve avere da 2 a 10 lettere o numeri.',
+  nick_vietato:'Questo nickname non si può usare.',
+  nick_preso:'Qualcuno ha appena preso questo nickname. Scegline un altro.',
+  pin_non_valido:'Il PIN deve avere 4 cifre.',
+  serve_pin:'Questo nickname esiste già. Se è tuo, scrivi il PIN.',
+};
+function errore(d){
+  if(d.errore==='pin_sbagliato')return'Questo nickname è già di qualcuno. Se è tuo, il PIN è sbagliato: '+d.rimasti+(d.rimasti===1?' tentativo':' tentativi')+', poi si blocca per 15 minuti.';
+  if(d.errore==='bloccato')return'Troppi PIN sbagliati. Riprova tra '+d.minuti+(d.minuti===1?' minuto.':' minuti.');
+  return ERRORI[d.errore]||'Qualcosa non va. Riprova.';
+}
+function entraInPiazza(){changed();audioInit();startSession();setTimeout(()=>sfx('light'),150)}
+$('enter').onclick=async()=>{
+  if(!(look.adult&&nickOk()&&pinOk()))return;
+  audioInit();
+  if(!rete.configurata){entraInPiazza();return}          // modalità prova
+  const btn=$('enter');btn.disabled=true;btn.textContent='Entro...';
+  const d=await rete.entra(look,pinServe()?$('pin').value:null);
+  btn.textContent='Entra in piazza';
+  if(d.errore==='rete'){               // Supabase non risponde: si gioca lo stesso, offline
+    entraInPiazza();$('hint').textContent='La piazza online non risponde: sei in modalità prova.';return;
+  }
+  if(d.errore){
+    if(d.errore==='serve_pin'||d.errore==='pin_sbagliato')chiediPin=true;
+    $('enterNote').textContent=errore(d);$('enterNote').hidden=false;
+    $('pin').value='';changed();sfx('end');return;
+  }
+  $('pin').value='';chiediPin=false;$('enterNote').hidden=true;
+  if(d.stato==='ripreso'&&d.aspetto){       // stesso personaggio, altro telefono
+    const a=d.aspetto;
+    look.hat=HATS.some(h=>h[0]===a.hat)?a.hat:look.hat;
+    look.cap=CAPS.includes(a.cap)?a.cap:look.cap;
+    look.shirt=SHIRTS.includes(a.shirt)?a.shirt:look.shirt;
+    look.skin=SKINS.includes(a.skin)?a.skin:look.skin;
+    segnaScelte();
+  }
+  entraInPiazza();
+  if(d.stato==='ripreso')pops.push({x:player.x,y:player.y-40,t:2.6,text:'Bentornato, '+look.nick+'!'});
 };
 
 /* ---------- anteprima: l'omino entra, si siede, fuma, si alza ed esce ---------- */

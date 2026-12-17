@@ -8,7 +8,9 @@ function move(e,dt){
   else if(Math.abs(dy)>.5)e.y+=Math.sign(dy)*Math.min(Math.abs(dy),sp);
   else{
     e.tx=e.ty=null;
-    if(e.pending){const{b,i}=e.pending;if(!b.seats[i]){sit(e,b,i);if(e.me)sfx('sit')}else{e.pending=null;if(e.me)$('hint').textContent='Posto occupato, prova un altro.'}}
+    if(e.pending){const{b,i}=e.pending,occ=b.seats[i];
+      if(occ&&rete.on&&(e.sitT||0)<(occ.sitT||0))rete.scaccia(occ);   // online: chi ha scelto prima tiene il posto
+      if(!b.seats[i]){sit(e,b,i);if(e.me)sfx('sit')}else{e.pending=null;if(e.me){$('hint').textContent='Posto occupato, prova un altro.';rete.muovi()}}}
   }
   /* la piazza è un giro continuo: esci da sopra e rientri da sotto, e viceversa */
   if(e.ty!==null&&e.ty<0&&e.y<=-30){e.y=H+34;e.ty=H-44}
@@ -20,13 +22,13 @@ function throwAway(){
   const n=st.carry;st.carry=0;st.picked+=n;savePicked();sfx('bin');
   pops.push({x:bin.x,y:bin.y-28,t:1.4,text:'+'+n+' nel cestino'});
 }
-function goBin(){stand(player);player.pending=null;player.tx=bin.x-20;player.ty=bin.y+2}  // si ferma di fianco
+function goBin(){stand(player);player.pending=null;player.tx=bin.x-20;player.ty=bin.y+2;rete.muovi()}  // si ferma di fianco
 /* ---------- mozziconi da raccogliere ---------- */
 const pops=[];
 function pickUp(e){
   for(let i=butts.length-1;i>=0;i--){
     const b=butts[i];
-    if(Math.abs(b.x+3-e.x)<9&&Math.abs(b.y-e.y)<7){butts.splice(i,1);st.carry++;sfx('pick');pops.push({x:b.x+3,y:b.y-8,t:1})}
+    if(Math.abs(b.x+3-e.x)<9&&Math.abs(b.y-e.y)<7){butts.splice(i,1);st.carry++;sfx('pick');pops.push({x:b.x+3,y:b.y-8,t:1});if(rete.on&&b.id)rete.raccogli(b.id)}
   }
 }
 function savePicked(){$('picked').textContent=st.picked;try{localStorage.setItem('smokealone.raccolti',st.picked)}catch(e){}}
@@ -37,6 +39,7 @@ const freeSeat=b=>b.seats.findIndex(s=>!s);
 
 /* ---------- conversazioni (i testi sono in dialoghi.js) ---------- */
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+const pickI=a=>Math.floor(Math.random()*a.length);
 const findQ=id=>[...DOMANDE,...SEGUITI].find(d=>d.id===id);
 const conv={asked:null,quiet:0,wait:10,offer:null};
 const later=(ms,fn)=>setTimeout(fn,ms);
@@ -50,7 +53,8 @@ function newOffer(){
 }
 /* tu fai una domanda: risponde uno dei vicini, a volte ti chiede "e tu?" */
 function playerAsks(q){
-  say(player,pick(q.varianti));sfx('rx');st.rx++;conv.quiet=0;
+  const v=pickI(q.varianti);say(player,q.varianti[v]);sfx('rx');st.rx++;conv.quiet=0;
+  if(rete.on){rete.dici({k:'q',q:q.id,v});newOffer();return}   // online: rispondono le persone vere
   const ns=neighbors();if(!ns.length)return;
   const n=pick(ns);
   later(1500,()=>{
@@ -67,7 +71,8 @@ function npcAsks(n,q,text){
 }
 function playerAnswers(r){
   const{by:n,q}=conv.asked;conv.asked=null;
-  const t=pick(r.io);say(player,t);sfx('rx');st.rx++;conv.quiet=0;
+  const v=pickI(r.io),t=r.io[v];say(player,t);sfx('rx');st.rx++;conv.quiet=0;
+  if(rete.on){rete.dici({k:'a',q:q.id,r:q.risposte.indexOf(r),v,a:n.pid});return}
   later(1700,()=>{
     if(!stillWith(n))return;
     if(/e tu\?$/.test(t)){say(n,pick(pick(q.risposte).npc));sfx('re');return}
@@ -76,7 +81,8 @@ function playerAnswers(r){
   });
 }
 function playerReacts(x){
-  say(player,pick(x.io));sfx('rx');st.rx++;conv.quiet=0;
+  const v=pickI(x.io);say(player,x.io[v]);sfx('rx');st.rx++;conv.quiet=0;
+  if(rete.on){rete.dici({k:'x',x:REAZIONI.indexOf(x),v});newOffer();return}
   const ns=neighbors();
   if(ns.length&&Math.random()<.75){const n=pick(ns);later(1200,()=>{if(stillWith(n)){say(n,pick(x.npc));sfx('re')}})}
   newOffer();
@@ -98,6 +104,18 @@ function update(dt){
   for(const p of pops){p.y-=16*dt;p.t-=dt}
   for(let i=pops.length-1;i>=0;i--)if(pops[i].t<=0)pops.splice(i,1);
   if(!st.playing)return;
+  rete.tick();
+  if(conv.asked){conv.asked.t-=dt;if(conv.asked.t<=0||!stillWith(conv.asked.by)){conv.asked=null;refresh()}}
+  if(!rete.on)finti(dt);
+  st.cig-=dt/600;   // la sigaretta dura 10 minuti
+  $('paper').style.width=Math.max(0,st.cig*80)+'%';
+  const s=Math.floor((performance.now()-st.t0)/1000);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(st.cig<=0)endSession();
+  const key=st.carry+'|'+(player.seat?benches.indexOf(player.seat.b)+'-':'x-')+neighbors().map(n=>n.name).join(',')+st.signed+signs.length;
+  if(key!==st.key){st.key=key;renderPanel()}
+}
+/* modalità prova: i personaggi finti chiacchierano, arrivano, lasciano mozziconi */
+function finti(dt){
   /* chiacchiere sulle altre panchine */
   st.chat-=dt;
   if(st.chat<=0){
@@ -106,7 +124,6 @@ function update(dt){
     if(bs.length){const occ=pick(bs).seats.filter(Boolean).sort(()=>Math.random()-.5);npcChat(occ[0],occ[1],true)}
   }
   /* sulla tua panchina: se c'è silenzio, qualcuno ti fa una domanda (o la fa a un altro) */
-  if(conv.asked){conv.asked.t-=dt;if(conv.asked.t<=0||!stillWith(conv.asked.by)){conv.asked=null;refresh()}}
   const ns=neighbors();
   if(ns.length&&!conv.asked){
     conv.quiet+=dt;
@@ -128,12 +145,6 @@ function update(dt){
     const sd=npcs.filter(n=>n.seat);
     if(sd.length){const n=sd[Math.floor(Math.random()*sd.length)];dropButt(n.x-4+Math.random()*8,n.seat.b.y+18+Math.random()*10)}
   }
-  st.cig-=dt/110;
-  $('paper').style.width=Math.max(0,st.cig*80)+'%';
-  const s=Math.floor((performance.now()-st.t0)/1000);$('time').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-  if(st.cig<=0)endSession();
-  const key=st.carry+'|'+(player.seat?benches.indexOf(player.seat.b)+'-':'x-')+neighbors().map(n=>n.name).join(',')+st.signed+signs.length;
-  if(key!==st.key){st.key=key;renderPanel()}
 }
 function renderPanel(){
   const rx=$('rx'),hint=$('hint'),ns=neighbors();rx.innerHTML='';
@@ -152,9 +163,9 @@ function renderPanel(){
     return;
   }
   const mural=player.seat.b.mural,names=ns.map(n=>n.name).join(' e ');
-  if(mural&&!st.signed)btn('Firma la panchina',()=>{signs.push(player.name);st.signed=true},'wide');
+  if(mural&&!st.signed)btn('Firma la panchina',()=>{if(rete.on)rete.firma();else signs.push(player.name);st.signed=true},'wide');
   if(mural)hint.textContent='Panchina murales. Firme: '+signs.slice(-6).join(' · ');
-  else hint.textContent=ns.length?'Sei con '+names+'. Fai una domanda.':'Nessuno qui, per ora. Arriverà qualcuno.';
+  else hint.textContent=ns.length?'Sei con '+names+'. Fai una domanda.':rete.on?'Nessuno su questa panchina, per ora. Chi si siede qui vedrà le tue frasi.':'Nessuno qui, per ora. Arriverà qualcuno.';
   if(!ns.length)return;
   if(!conv.offer)newOffer();
   conv.offer.qs.forEach(q=>btn(q.tasto,()=>playerAsks(q)));
@@ -164,7 +175,9 @@ function endSession(){
   if(!st.playing)return;st.playing=false;sfx('end');
   /* vicino al cestino il mozzicone finisce dentro, altrimenti resta a terra */
   const inBin=nearBin(player,30);
-  if(inBin){st.picked++;savePicked()}else dropButt(player.x+6,player.seat?player.seat.b.y+20:player.y+4);
+  const bx=player.x+6,by=player.seat?player.seat.b.y+20:player.y+4;
+  if(inBin){st.picked++;savePicked()}else if(rete.on)rete.lascia(bx,by);else dropButt(bx,by);
+  rete.esci();
   $('endNote').textContent=inBin?'Hai buttato il mozzicone nel cestino. Grazie!':'Hai lasciato un mozzicone in piazza.';
   const s=Math.floor((performance.now()-st.t0)/1000);
   $('stats').textContent='Sessione: '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · frasi dette: '+st.rx;
@@ -176,6 +189,7 @@ function startSession(){
   conv.asked=null;conv.quiet=0;conv.offer=null;
   let seen=false;try{seen=!!localStorage.getItem('smokealone.comefunziona')}catch(e){}
   if(!seen)$('howto').hidden=false;
+  if(rete.on)rete.inPiazza();
   $('start').hidden=true;$('end').hidden=true;$('bye').hidden=true;
 }
 

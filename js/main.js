@@ -16,7 +16,7 @@ cv.addEventListener('pointerdown',ev=>{
     if(!free.length){$('hint').textContent='Panchina piena, prova un\'altra.';return}
     const i=free[0];
     if(player.seat&&player.seat.b===b&&player.seat.i===i)return;
-    goSeat(player,b,i);
+    goSeat(player,b,i);player.sitT=Date.now();rete.muovi();
     return;
   }
   stand(player);player.pending=null;
@@ -24,6 +24,7 @@ cv.addEventListener('pointerdown',ev=>{
   if(inGap&&y<44){player.tx=clamp(x,GAP.x0+14,GAP.x1-14);player.ty=-34}        // esci da sopra
   else if(inGap&&y>H-24){player.tx=clamp(x,GAP.x0+14,GAP.x1-14);player.ty=H+34} // esci da sotto
   else{player.tx=clamp(x,24,336);player.ty=clamp(y,60,480)}
+  rete.muovi();   // online: si manda solo il punto di arrivo
 });
 $('again').onclick=()=>{audioInit();startSession();setTimeout(()=>sfx('light'),150)};
 $('gotit').onclick=()=>{$('howto').hidden=true;try{localStorage.setItem('smokealone.comefunziona','1')}catch(e){}};

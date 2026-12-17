@@ -18,11 +18,16 @@
       <input id="nick" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="off">
       <span class="note" id="nickNote">Solo lettere e numeri, da 2 a 10.</span>
     </label>
+    <label class="row" id="rowPin" hidden>PIN di 4 cifre
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      <span class="note" id="pinNote">Scegline uno e ricordalo: serve per riprendere il personaggio su un altro telefono.</span>
+    </label>
     <div class="row"><span>Cappello</span><div class="opts" id="optHat"></div></div>
     <div class="row" id="rowCap"><span>Colore cappello</span><div class="sw" id="swCap"></div></div>
     <div class="row"><span>Giacca</span><div class="sw" id="swShirt"></div></div>
     <div class="row"><span>Carnagione</span><div class="sw" id="swSkin"></div></div>
     <label class="check"><input type="checkbox" id="adult"> Ho almeno 18 anni</label>
+    <p class="note bad" id="enterNote" hidden></p>
     <button class="go" id="enter" disabled>Entra in piazza</button>
   </div>
 </div>
@@ -86,6 +91,9 @@
 <script src="js/audio.js"></script>
 <script src="js/dialoghi.js"></script>
 <script src="js/caricamento.js"></script>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="js/rete.js"></script>
 <script src="js/gioco.js"></script>
 <script src="js/personaggio.js"></script>
 <script src="js/main.js"></script>
